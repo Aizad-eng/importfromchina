@@ -16,10 +16,19 @@ export default {
       ctx.waitUntil(recordHit(request, env, text).catch((e) => console.log("hit failed", e && e.message)));
       return new Response(null, { status: 204 });
     }
-    if (url.pathname === "/api/subscribe" && request.method === "POST") return subscribe(request, env, ctx);
-    if (url.pathname === "/api/unsubscribe") return unsubscribe(url, env);
-    if (url.pathname === "/api/order" && request.method === "POST") return order(request, env, ctx);
+    if (url.pathname === "/api/unsubscribe") return unsubscribe(url, env);   // keep working for compliance
     if (url.pathname === "/admin" || url.pathname === "/admin/") return admin(request, env, url);
+    // importfromchina has closed: turn off the shop APIs and show the goodbye note on every page.
+    if (url.pathname === "/api/subscribe" || url.pathname === "/api/order") {
+      return new Response(JSON.stringify({ ok: false, closed: true, message: "importfromchina has closed and is no longer taking orders or sign-ups." }),
+        { status: 410, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    }
+    const OPEN = new Set(["/", "/favicon.ico", "/favicon.svg", "/robots.txt", "/sitemap.xml"]);
+    if (!OPEN.has(url.pathname)) {
+      const home = new URL(url); home.pathname = "/"; home.search = "";
+      const note = await env.ASSETS.fetch(new Request(home.toString(), { headers: request.headers }));
+      return new Response(note.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
     return env.ASSETS.fetch(request);
   },
 };
